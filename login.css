@@ -18,6 +18,8 @@
   padding: 28px;
   width: 340px;
   max-width: 90%;
+  max-height: 92vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -48,4 +50,36 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.login-caixa label[hidden],
+#usuario-logado[hidden] {
+  display: none;
+}
+
+.login-caixa .login-aceite {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 15px;
+}
+
+.login-caixa .login-aceite input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
+.login-caixa .login-aceite a {
+  color: #a44d12;
+}
+
+.login-caixa input[aria-invalid="true"] {
+  border-color: #c0392b;
+  outline: 2px solid #c0392b;
+}
+
+.login-caixa > * {
+  flex-shrink: 0;
 }
