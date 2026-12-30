@@ -1,0 +1,27 @@
+name: Testes da API
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/testes.yml"]
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: teste
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt pytest httpx
+      - run: python -m pytest -q
+        working-directory: backend
+        env:
+          BANCO_DE_TESTE: host=localhost user=postgres password=teste dbname=teste
