@@ -1,0 +1,1 @@
+"""Star Kids API."""
