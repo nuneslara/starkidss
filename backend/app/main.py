@@ -16,18 +16,23 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+
 @app.exception_handler(psycopg.OperationalError)
 def banco_fora_do_ar(pedido, erro):
     return JSONResponse({"detail": "O banco de dados não respondeu. Tente de novo."}, 503)
+
 
 @app.get("/")
 def inicio():
     return {"mensagem": "API do Star Kids funcionando!"}
 
+
 @app.get("/saude")
 def checar_banco():
     banco_responde()
     return {"api": "ok", "banco": "ok"}
-  @app.get("/eu")
-def quem_sou_eu(usuario_id=Depends(AQUI_1)):
-    return {"id": AQUI_2}
+
+
+@app.get("/eu")
+def quem_sou_eu(usuario_id=Depends(usuario_logado)):
+    return {"id": usuario_id}
