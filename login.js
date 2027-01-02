@@ -7,19 +7,54 @@ const queriaAreaDoAdulto = location.hash === "#adult";
 const banco = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { detectSessionInUrl: false }
 });
+
 let usuarioLogado = null;
 let modo = "entrar";
 
 const MODOS = {
-  entrar: { titulo: "Entrar na área do adulto", botao: "Entrar", campos: ["email", "senha"] },
-  criar: { titulo: "Criar conta", botao: "Criar conta", campos: ["nome", "email", "senha", "senha2", "termos", "politica", "consentimento"] },
+  entrar: { titulo: "Entrar no Star Kids", botao: "Entrar", campos: ["email", "senha"] },
+  criar: {
+    titulo: "Criar conta",
+    botao: "Criar conta",
+    campos: ["nome", "email", "senha", "senha2", "termos", "politica", "consentimento"]
+  },
   recuperar: { titulo: "Recuperar senha", botao: "Enviar link", campos: ["email"] },
   novasenha: { titulo: "Criar nova senha", botao: "Salvar nova senha", campos: ["senha", "senha2"] }
 };
+
 const TODOS_OS_CAMPOS = ["nome", "email", "senha", "senha2", "termos", "politica", "consentimento"];
+
+const ERROS_AUTH = {
+  invalid_credentials: "E-mail ou senha incorretos.",
+  email_not_confirmed: "Falta confirmar o e-mail. Abra o link que enviamos para você.",
+  user_already_exists: "Esse e-mail já tem conta. Clique em \"Já tenho conta\".",
+  email_exists: "Esse e-mail já tem conta. Clique em \"Já tenho conta\".",
+  weak_password: "Essa senha é fraca. Use pelo menos 6 caracteres.",
+  same_password: "A nova senha precisa ser diferente da antiga.",
+  email_address_invalid: "Digite um e-mail válido.",
+  email_address_not_authorized: "O serviço de e-mail de teste ainda não envia para esse endereço.",
+  over_email_send_rate_limit: "Muitos e-mails enviados. Espere um pouco e tente de novo."
+};
 
 function campo(nome) {
   return document.getElementById("login-" + nome);
+}
+
+function definirTexto(id, texto) {
+  document.getElementById(id).textContent = texto;
+}
+
+function avisar(texto) {
+  definirTexto("login-aviso", texto);
+}
+
+function entrarNaAreaAdulto(user) {
+  usuarioLogado = user;
+  campo("senha").value = "";
+  campo("senha2").value = "";
+  document.getElementById("tela-login").hidden = true;
+  mostrarUsuario();
+  window.app.irPara("adult");
 }
 
 function montarTelaLogin() {
@@ -61,14 +96,10 @@ function montarTelaLogin() {
     </form>`;
   document.body.appendChild(tela);
 
-  document.getElementById("login-trocar").addEventListener("click", function () {
-    if (modo === "entrar") {
-      abrirLogin("criar");
-    } else {
-      abrirLogin("entrar");
-    }
+  document.getElementById("login-trocar").addEventListener("click", () => {
+    abrirLogin(modo === "entrar" ? "criar" : "entrar");
   });
-  document.getElementById("login-esqueci").addEventListener("click", function () {
+  document.getElementById("login-esqueci").addEventListener("click", () => {
     abrirLogin("recuperar");
   });
   document.getElementById("login-fechar").addEventListener("click", fecharLogin);
@@ -78,17 +109,14 @@ function montarTelaLogin() {
 function abrirLogin(novoModo, mensagem = "") {
   modo = novoModo;
   const dados = MODOS[modo];
-  document.getElementById("login-titulo").textContent = dados.titulo;
-  document.getElementById("login-botao").textContent = dados.botao;
-  const botaoTrocar = document.getElementById("login-trocar");
+  definirTexto("login-titulo", dados.titulo);
+  definirTexto("login-botao", dados.botao);
 
-  if (modo === "entrar") {
-    botaoTrocar.textContent = "Ainda não tenho conta";
-  } else {
-    botaoTrocar.textContent = "Já tenho conta";
-  }
+  const botaoTrocar = document.getElementById("login-trocar");
+  botaoTrocar.textContent = modo === "entrar" ? "Ainda não tenho conta" : "Já tenho conta";
   botaoTrocar.hidden = modo === "novasenha";
   document.getElementById("login-esqueci").hidden = modo !== "entrar";
+  document.getElementById("login-fechar").hidden = modo !== "novasenha";
 
   for (const nome of TODOS_OS_CAMPOS) {
     const input = campo(nome);
@@ -96,11 +124,7 @@ function abrirLogin(novoModo, mensagem = "") {
     input.removeAttribute("aria-invalid");
   }
 
-  if (modo === "entrar") {
-    campo("senha").autocomplete = "current-password";
-  } else {
-    campo("senha").autocomplete = "new-password";
-  }
+  campo("senha").autocomplete = modo === "entrar" ? "current-password" : "new-password";
   campo("senha").value = "";
   campo("senha2").value = "";
 
@@ -116,25 +140,12 @@ async function fecharLogin() {
   }
 }
 
-function avisar(texto) {
-  document.getElementById("login-aviso").textContent = texto;
-}
-
 function validar() {
   const campos = MODOS[modo].campos;
-  const vazios = [];
-
-  for (const nome of campos) {
+  const vazios = campos.filter((nome) => {
     const input = campo(nome);
-
-    if (input.type === "checkbox") {
-      if (!input.checked) {
-        vazios.push(nome);
-      }
-    } else if (input.value.trim() === "") {
-      vazios.push(nome);
-    }
-  }
+    return input.type === "checkbox" ? !input.checked : input.value.trim() === "";
+  });
 
   let mensagem = "";
   let errados = vazios;
@@ -155,11 +166,9 @@ function validar() {
   for (const nome of campos) {
     campo(nome).removeAttribute("aria-invalid");
   }
-
   for (const nome of errados) {
     campo(nome).setAttribute("aria-invalid", "true");
   }
-
   if (errados.length > 0) {
     campo(errados[0]).focus();
   }
@@ -178,6 +187,7 @@ async function enviarFormulario(e) {
   const botao = document.getElementById("login-botao");
   botao.disabled = true;
   avisar("Aguarde...");
+
   try {
     if (modo === "entrar") {
       await entrar();
@@ -191,6 +201,7 @@ async function enviarFormulario(e) {
   } catch (erro) {
     avisar(traduzirErro(erro));
   }
+
   botao.disabled = false;
 }
 
@@ -202,11 +213,7 @@ async function entrar() {
   if (error) {
     throw error;
   }
-  usuarioLogado = data.user;
-  campo("senha").value = "";
-  document.getElementById("tela-login").hidden = true;
-  mostrarUsuario();
-  window.app.irPara("adult");
+  entrarNaAreaAdulto(data.user);
 }
 
 async function criarConta() {
@@ -227,10 +234,7 @@ async function criarConta() {
     return;
   }
   if (data.session) {
-    usuarioLogado = data.user;
-    document.getElementById("tela-login").hidden = true;
-    mostrarUsuario();
-    window.app.irPara("adult");
+    entrarNaAreaAdulto(data.user);
     return;
   }
   abrirLogin("entrar", "Conta criada! Abra o link que enviamos para o seu e-mail e depois entre aqui.");
@@ -256,23 +260,17 @@ async function salvarNovaSenha() {
 }
 
 function traduzirErro(erro) {
-  const mensagens = {
-    invalid_credentials: "E-mail ou senha incorretos.",
-    email_not_confirmed: "Falta confirmar o e-mail. Abra o link que enviamos para você.",
-    user_already_exists: "Esse e-mail já tem conta. Clique em \"Já tenho conta\".",
-    email_exists: "Esse e-mail já tem conta. Clique em \"Já tenho conta\".",
-    weak_password: "Essa senha é fraca. Use pelo menos 6 caracteres.",
-    same_password: "A nova senha precisa ser diferente da antiga.",
-    email_address_invalid: "Digite um e-mail válido.",
-    email_address_not_authorized: "O serviço de e-mail de teste ainda não envia para esse endereço.",
-    over_email_send_rate_limit: "Muitos e-mails enviados. Espere um pouco e tente de novo."
-  };
-  return mensagens[erro.code] || "Não foi possível concluir. Confira a internet e tente de novo. (" + erro.message + ")";
+  return (
+    ERROS_AUTH[erro.code] ||
+    "Não foi possível concluir. Confira a internet e tente de novo. (" + erro.message + ")"
+  );
 }
 
 function mostrarUsuario() {
+  document.body.classList.toggle("logado", usuarioLogado !== null);
   const topo = document.querySelector("#adult .topbar");
   let caixa = document.getElementById("usuario-logado");
+
   if (!caixa) {
     caixa = document.createElement("div");
     caixa.id = "usuario-logado";
@@ -280,13 +278,9 @@ function mostrarUsuario() {
     topo.appendChild(caixa);
     document.getElementById("botao-sair").addEventListener("click", sair);
   }
+
   caixa.hidden = !usuarioLogado;
-  const email = document.getElementById("usuario-email");
-  if (usuarioLogado) {
-    email.textContent = usuarioLogado.email;
-  } else {
-    email.textContent = "";
-  }
+  definirTexto("usuario-email", usuarioLogado ? usuarioLogado.email : "");
 }
 
 async function sair() {
@@ -294,6 +288,7 @@ async function sair() {
   usuarioLogado = null;
   mostrarUsuario();
   window.app.irPara("home");
+  abrirLogin("entrar");
 }
 
 const irParaSemLogin = Aplicativo.prototype.irPara;
@@ -304,20 +299,25 @@ Aplicativo.prototype.irPara = function (tela) {
   irParaSemLogin.call(this, tela);
 };
 
-document.addEventListener("click", (e) => {
-  const botao = e.target.closest('[data-ir="adult"]');
-  if (botao && !usuarioLogado) {
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    abrirLogin("entrar");
-  }
-}, true);
+document.addEventListener(
+  "click",
+  (e) => {
+    const botao = e.target.closest('[data-ir="adult"]');
+    if (botao && !usuarioLogado) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      abrirLogin("entrar");
+    }
+  },
+  true
+);
 
 async function tratarLinkDoEmail() {
   if (dadosDoLink.has("error")) {
     abrirLogin("entrar", "Esse link venceu ou já foi usado. Entre ou peça outro em \"Esqueci minha senha\".");
     return;
   }
+
   const { data, error } = await banco.auth.setSession({
     access_token: dadosDoLink.get("access_token"),
     refresh_token: dadosDoLink.get("refresh_token")
@@ -326,6 +326,7 @@ async function tratarLinkDoEmail() {
     abrirLogin("entrar", "Não foi possível usar esse link. Peça outro em \"Esqueci minha senha\".");
     return;
   }
+
   usuarioLogado = data.user;
   mostrarUsuario();
   if (dadosDoLink.get("type") === "recovery") {
@@ -348,12 +349,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (data.session) {
     usuarioLogado = data.session.user;
   }
+
   mostrarUsuario();
-  if (queriaAreaDoAdulto) {
-    if (usuarioLogado) {
-      window.app.irPara("adult");
-    } else {
-      abrirLogin("entrar");
-    }
+  if (!usuarioLogado) {
+    abrirLogin("entrar");
+  } else if (queriaAreaDoAdulto) {
+    window.app.irPara("adult");
   }
 });
