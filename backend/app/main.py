@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.banco import banco_responde
 from app.config import SITES_PERMITIDOS
+from app.rotas import criancas
 from app.seguranca import usuario_logado
 
 app = FastAPI(title="Star Kids")
@@ -36,3 +37,6 @@ def checar_banco():
 @app.get("/eu")
 def quem_sou_eu(usuario_id=Depends(usuario_logado)):
     return {"id": usuario_id}
+
+
+app.include_router(criancas.rotas)
