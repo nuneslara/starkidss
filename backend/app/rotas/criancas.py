@@ -49,3 +49,15 @@ def editar(crianca_id: int, dados: DadosCrianca, usuario_id: str = Depends(usuar
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado.")
 
     return crianca
+
+
+@rotas.delete("/{crianca_id}", status_code=204)
+def excluir(crianca_id: int, usuario_id: str = Depends(usuario_logado)):
+    with transacao(usuario_id) as banco:
+        crianca = banco.execute(
+            "DELETE FROM crianca WHERE id = %s RETURNING id",
+            [crianca_id],
+        ).fetchone()
+
+    if crianca is None:
+        raise HTTPException(status_code=404, detail="Perfil não encontrado.")
